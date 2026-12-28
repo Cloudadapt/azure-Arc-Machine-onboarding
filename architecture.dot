@@ -1,0 +1,25 @@
+digraph architecture {
+ graph [rankdir=TB, bgcolor="#F7FAFC", pad="0.36", nodesep="0.37", ranksep="0.59", splines=polyline, fontname="DejaVu Sans", labelloc=t, label=<<FONT POINT-SIZE="23"><B>Hybrid endpoint security architecture</B></FONT><BR/><FONT POINT-SIZE="12" COLOR="#475569">Azure Arc · Microsoft Sentinel · Identity and access governance</FONT>>]
+ node [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=11, margin="0.24,0.15", color="#CBD5E1", penwidth=1.3, fillcolor=white, fontcolor="#14273D"]
+ edge [fontname="DejaVu Sans", fontsize=10, color="#64748B", fontcolor="#475569", arrowsize=0.7, penwidth=1.5]
+ gov [label="GOVERNANCE & AUTHORIZATION\nIAM • GRC • change management", fillcolor="#E8EFF9", color="#90A8CC"]
+ entra [label="MICROSOFT ENTRA ID\nAuthorized operator • scoped Azure RBAC", fillcolor="#E8EFF9", color="#90A8CC"]
+ win [label="WINDOWS ENDPOINT\nLocal administrator • Windows Security log", fillcolor="#E8F5ED", color="#5CA679"]
+ arc [label="AZURE ARC\nConnected Machine agent\nManaged resource & machine identity", fillcolor="#E8F5ED", color="#5CA679"]
+ dcr [label="DATA COLLECTION RULE\nResource association\nEvent selection & destination", fillcolor="#E9F1FC", color="#90A8CC"]
+ ama [label="AZURE MONITOR AGENT\nSecurity event collection", fillcolor="#E9F1FC", color="#90A8CC"]
+ law [label="LOG ANALYTICS WORKSPACE\nSecurityEvent table", fillcolor="#E9F1FC", color="#90A8CC"]
+ sent [label="MICROSOFT SENTINEL\nSIEM analytics & threat investigation", fillcolor="#E9F1FC", color="#90A8CC"]
+ {rank=same; gov; entra}
+ {rank=same; arc; win; dcr}
+ {rank=same; ama; law; sent}
+ gov -> entra [style=dashed, label="authorize role"]
+ gov -> dcr [style=dashed, label="approve monitoring scope"]
+ entra -> arc [style=dashed, label="authorize registration"]
+ win -> arc [label="register"]
+ arc -> ama [style=dashed, label="manage extension"]
+ dcr -> ama [style=dashed, label="configure collection"]
+ win -> ama [label="security events", color="#2363A3", fontcolor="#2363A3", penwidth=2]
+ ama -> law [label="ingest", color="#2363A3", fontcolor="#2363A3", penwidth=2]
+ law -> sent [label="query / detect", color="#2363A3", fontcolor="#2363A3", penwidth=2]
+}

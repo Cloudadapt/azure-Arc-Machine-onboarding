@@ -1,0 +1,39 @@
+// Example queries; run separately in the intended Log Analytics workspace.
+// Replace LAB-ENDPOINT-ALIAS with your actual hostname privately.
+// Expected output is NOT asserted; no query execution evidence was supplied.
+
+// 1. Recent events from the endpoint (exact short name or fully qualified name)
+SecurityEvent
+| where TimeGenerated > ago(24h)
+| where tostring(split(Computer, ".")[0]) =~ "LAB-ENDPOINT-ALIAS"
+| project TimeGenerated, Computer, EventID, Activity
+| order by TimeGenerated desc
+| take 50
+
+// 2. Endpoint event coverage and most recent activity
+SecurityEvent
+| where TimeGenerated > ago(24h)
+| where tostring(split(Computer, ".")[0]) =~ "LAB-ENDPOINT-ALIAS"
+| summarize EventCount=count(), LatestEvent=max(TimeGenerated) by Computer, EventID
+| order by EventCount desc
+
+// 3. Authentication activity, subject to audit policy and DCR collection scope
+SecurityEvent
+| where TimeGenerated > ago(24h)
+| where tostring(split(Computer, ".")[0]) =~ "LAB-ENDPOINT-ALIAS"
+| where EventID in (4624, 4625)
+| summarize EventCount=count() by Computer, EventID
+
+// 4. Host-specific agent heartbeat
+Heartbeat
+| where TimeGenerated > ago(24h)
+| where tostring(split(Computer, ".")[0]) =~ "LAB-ENDPOINT-ALIAS"
+| summarize LastHeartbeat=max(TimeGenerated) by Computer
+
+// 5. Identity lifecycle and privilege-related events
+SecurityEvent
+| where TimeGenerated > ago(24h)
+| where tostring(split(Computer, ".")[0]) =~ "LAB-ENDPOINT-ALIAS"
+| where EventID in (4672, 4720, 4726, 4740)
+| project TimeGenerated, Computer, EventID, Activity
+| order by TimeGenerated desc
