@@ -1,7 +1,7 @@
 # Azure Arc & Microsoft Sentinel: Secure Hybrid Endpoint Onboarding
 
 **Grace Ogunniyi** | [Cloudadapt](https://github.com/Cloudadapt)  
-**Professional learning portfolio:** Identity & Access Management (IAM) · Cloud Security · GRC  
+**Professional learning portfolio:** Identity & Access Management (IAM) Â· Cloud Security Â· GRC  
 **Lab date:** December 27, 2026
 
 ## 1. Project overview
@@ -22,7 +22,7 @@ This project documents the technical implementation from installation through mo
 
 ## 2. Solution architecture
 
-![Hybrid endpoint architecture: Azure Arc, Entra ID, Azure Monitor Agent, DCR, Log Analytics and Microsoft Sentinel](architecture/architecture.png)
+![Hybrid endpoint architecture: Azure Arc, Entra ID, Azure Monitor Agent, DCR, Log Analytics and Microsoft Sentinel](architecture.png)
 
 *Logical target architecture. Blue arrows represent the intended security-event data flow; dashed arrows indicate management, policy and authorization relationships. All tenant-specific identifiers have been omitted.*
 
@@ -57,7 +57,7 @@ This project documents the technical implementation from installation through mo
 
 ## 4. Implementation walkthrough
 
-### Step 1 — Establish authorization and privileged access
+### Step 1 â€” Establish authorization and privileged access
 
 Before introducing a machine to a shared cloud environment, identify the owner, verify the intended scope and determine the access required.
 
@@ -72,11 +72,11 @@ The Azure Connected Machine Onboarding role is designed for registration; select
 
 **Governance checkpoint:** Obtain required approvals through the authorized system of record. If a security policy exception is necessary, document its purpose, scope, duration and owner before proceeding.
 
-### Step 2 — Generate the Azure Arc onboarding script
+### Step 2 â€” Generate the Azure Arc onboarding script
 
 1. Sign in to the [Microsoft Azure Portal](https://portal.azure.com).
-2. Search for **Azure Arc** and navigate to **Infrastructure → Machines**.
-3. Select **Onboard/Create → Onboard existing machines**.
+2. Search for **Azure Arc** and navigate to **Infrastructure â†’ Machines**.
+3. Select **Onboard/Create â†’ Onboard existing machines**.
 4. Select the approved Azure subscription and resource group.
 5. Choose the authorized Azure region. For my lab endpoint, this was **Central US**.
 6. Select **Windows** as the operating system. Retain approved connectivity settings and opt out of automatic SQL Server onboarding if it is outside the intended scope.
@@ -85,7 +85,7 @@ The Azure Connected Machine Onboarding role is designed for registration; select
 
 **Why this matters:** The script ties the endpoint to a defined Azure resource scope; choosing the wrong tenant, subscription or resource group can result in unauthorized enrollment or inappropriate resource visibility.
 
-### Step 3 — Install the Azure Connected Machine agent
+### Step 3 â€” Install the Azure Connected Machine agent
 
 On the Windows device:
 
@@ -123,13 +123,13 @@ Unblock-File -Path .\OnboardingScript.ps1
 
 The installation output from my lab shows the agent package signature and certificate chain checks succeeded, the agent installed successfully, and the machine connected to Azure.
 
-![Evidence 01: signature validation, agent installation and connected machine result](evidence/01-agent-installation.png)
+![Evidence 01: signature validation, agent installation and connected machine result](01-agent-installation.png)
 
-*Figure 1 — PowerShell onboarding output. Resource URLs and unique identifiers have been excluded.*
+*Figure 1 â€” PowerShell onboarding output. Resource URLs and unique identifiers have been excluded.*
 
 **IAM checkpoint:** Local administrator authorization permits agent installation; Azure authentication and RBAC authorize registration. These are distinct permission boundaries. The managed machine identity used after registration is also distinct from the human operator.
 
-### Step 4 — Verify machine identity and Azure Arc registration
+### Step 4 â€” Verify machine identity and Azure Arc registration
 
 To match the local endpoint against the registered cloud resource, run:
 
@@ -138,37 +138,37 @@ hostname
 azcmagent show
 ```
 
-Use the hostname to locate the corresponding machine in **Azure Arc → Machines → Refresh**. Confirm the machine status, OS, resource scope and region. The azcmagent show command is an additional verification command readers can use; the captured evidence demonstrates the hostname command and portal status.
+Use the hostname to locate the corresponding machine in **Azure Arc â†’ Machines â†’ Refresh**. Confirm the machine status, OS, resource scope and region. The azcmagent show command is an additional verification command readers can use; the captured evidence demonstrates the hostname command and portal status.
 
-![Evidence 04: hostname verification command](evidence/04-hostname-verification.png)
+![Evidence 04: hostname verification command](04-hostname-verification.png)
 
-*Figure 2 — Local hostname command; identifying output redacted.*
+*Figure 2 â€” Local hostname command; identifying output redacted.*
 
-![Evidence 02: Arc Connected status and Windows 11 Pro](evidence/02-arc-connected.png)
+![Evidence 02: Arc Connected status and Windows 11 Pro](02-arc-connected.png)
 
-*Figure 3 — Endpoint displayed as Connected in Azure Arc.*
+*Figure 3 â€” Endpoint displayed as Connected in Azure Arc.*
 
-![Evidence 03: target endpoint in Arc inventory](evidence/03-arc-inventory.png)
+![Evidence 03: target endpoint in Arc inventory](03-arc-inventory.png)
 
-*Figure 4 — Azure Arc inventory excerpt; only the relevant resource is shown.*
+*Figure 4 â€” Azure Arc inventory excerpt; only the relevant resource is shown.*
 
 At this stage, the machine is registered and manageable via Azure Arc. Security log collection is a separate configuration, requiring the AMA and a DCR association.
 
-### Step 5 — Locate the Microsoft Sentinel data connector
+### Step 5 â€” Locate the Microsoft Sentinel data connector
 
 1. In the Azure portal lab, open **Microsoft Sentinel** and select the approved workspace.
-2. Navigate to **Configuration → Data connectors**.
+2. Navigate to **Configuration â†’ Data connectors**.
 3. Search for **Windows Security Events via AMA**.
 4. Select the connector and choose **Open connector page**.
-5. If unavailable, check the Content Hub for the Windows Security Events solution and confirm the required permissions. In the Microsoft Defender portal, the corresponding path is **Microsoft Sentinel → Configuration → Data connectors**; the lab screenshots use the Azure portal.
+5. If unavailable, check the Content Hub for the Windows Security Events solution and confirm the required permissions. In the Microsoft Defender portal, the corresponding path is **Microsoft Sentinel â†’ Configuration â†’ Data connectors**; the lab screenshots use the Azure portal.
 
-![Evidence 05: Windows Security Events via AMA connector](evidence/05-sentinel-connector.png)
+![Evidence 05: Windows Security Events via AMA connector](05-sentinel-connector.png)
 
-*Figure 5 — The Windows Security Events via AMA connector is available and connected at workspace level.*
+*Figure 5 â€” The Windows Security Events via AMA connector is available and connected at workspace level.*
 
 **Technical distinction:** The workspace's connector status and aggregate events do not establish that an individual newly registered endpoint is sending events. Validate the target separately.
 
-### Step 6 — Configure the Data Collection Rule (DCR)
+### Step 6 â€” Configure the Data Collection Rule (DCR)
 
 A DCR specifies the data source, collection/filter settings, resource associations and destination. In this lab, an existing rule was used rather than creating another rule.
 
@@ -176,29 +176,29 @@ A DCR specifies the data source, collection/filter settings, resource associatio
 2. Select the edit/pencil icon to open the rule.
 3. Review the Basic tab, including the subscription and resource group.
 
-![Evidence 06: DCR being edited](evidence/06-dcr-edit.png)
+![Evidence 06: DCR being edited](06-dcr-edit.png)
 
-*Figure 6 — Existing Data Collection Rule opened; environment identifiers redacted.*
+*Figure 6 â€” Existing Data Collection Rule opened; environment identifiers redacted.*
 
 4. Select **Next: Resources**, expand the intended subscription and resource group, and locate the Arc-enabled endpoint.
 5. Select the target device while preserving all already-approved resource associations. This wizard can replace the previous selection; unintentionally deselecting machines can interrupt their monitoring.
 
-![Evidence 07: Central US endpoint selected](evidence/07-dcr-resource-selection.png)
+![Evidence 07: Central US endpoint selected](07-dcr-resource-selection.png)
 
-*Figure 7 — Target endpoint selected as a resource in the rule's configuration.*
+*Figure 7 â€” Target endpoint selected as a resource in the rule's configuration.*
 
 6. Continue to **Collect**, reviewing the approved event set (All, Common, Minimal, or a suitable custom filter) and confirming the intended workspace.
 7. After change authorization, select **Review + create** and submit the configuration. Check the resulting deployment and rule association, then verify that the Windows AMA extension provisions successfully.
 
 **Change management checkpoint:** Review impact on existing devices, event selection, retention, destination, access scope and duplicate collection. Document the approved baseline and change reference. The captured lab evidence demonstrates the endpoint selection stage; the final save and agent checks below are the completion criteria for the procedure.
 
-### Step 7 — Verify telemetry and investigate identity-related events
+### Step 7 â€” Verify telemetry and investigate identity-related events
 
 After applying the DCR, verify the Azure Monitor Agent extension and the association for the specific endpoint. In Azure Arc, open the target machine's extensions and confirm successful provisioning of AzureMonitorWindowsAgent. Verify the DCR's resource association in Azure Monitor.
 
 Open **Logs** in the approved Sentinel/Log Analytics workspace. Run the following queries individually, substituting the real hostname privately for LAB-ENDPOINT.
 
-**Query A — Confirm agent heartbeat within the chosen workspace**
+**Query A â€” Confirm agent heartbeat within the chosen workspace**
 
 ```kusto
 Heartbeat
@@ -207,7 +207,7 @@ Heartbeat
 | summarize LastHeartbeat=max(TimeGenerated) by Computer
 ```
 
-**Query B — Confirm endpoint-specific SecurityEvent ingestion**
+**Query B â€” Confirm endpoint-specific SecurityEvent ingestion**
 
 ```kusto
 SecurityEvent
@@ -216,7 +216,7 @@ SecurityEvent
 | summarize EventCount=count(), LastEvent=max(TimeGenerated) by Computer
 ```
 
-**Query C — Investigate successful and failed authentication**
+**Query C â€” Investigate successful and failed authentication**
 
 ```kusto
 SecurityEvent
@@ -226,7 +226,7 @@ SecurityEvent
 | summarize EventCount=count() by Computer, EventID
 ```
 
-**Query D — Review identity and privileged access events**
+**Query D â€” Review identity and privileged access events**
 
 ```kusto
 SecurityEvent
@@ -284,7 +284,7 @@ The evidence demonstrates hands-on agent deployment, Azure Arc registration and 
 
 The exercise connects my IAM learning with enterprise security operations: understanding human and workload identities, applying scoped permissions, recognizing authorization boundaries, collecting authentication telemetry and retaining reliable evidence for audit and control review.
 
-**Core competencies developed:** Microsoft Entra ID and Azure RBAC concepts · Azure Arc · Microsoft Sentinel · PowerShell · Azure Monitor · KQL · SIEM · Identity governance · Least privilege · Security monitoring · Change management · IT audit and control validation
+**Core competencies developed:** Microsoft Entra ID and Azure RBAC concepts Â· Azure Arc Â· Microsoft Sentinel Â· PowerShell Â· Azure Monitor Â· KQL Â· SIEM Â· Identity governance Â· Least privilege Â· Security monitoring Â· Change management Â· IT audit and control validation
 
 ## 8. References and supporting material
 
@@ -296,9 +296,10 @@ The exercise connects my IAM learning with enterprise security operations: under
 - [Windows event collection with Azure Monitor Agent](https://learn.microsoft.com/en-us/azure/azure-monitor/agents/data-collection-windows-events)
 - [NIST SP 800-53 Rev. 5](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)
 
-**Supporting files:** [Implementation runbook](docs/implementation.md) · [Approval matrix](docs/grc-approval-matrix.md) · [Change approval template](docs/change-approval.md) · [KQL validation queries](queries/security-event-validation.kql)
+**Supporting files:** [Implementation runbook](implementation.md) Â· [Approval matrix](grc-approval-matrix.md) Â· [Change approval template](change-approval.md) Â· [KQL validation queries](security-event-validation.kql)
 
 ---
 
 **Grace Ogunniyi** | [Cloudadapt](https://github.com/Cloudadapt)  
 Identity & Access Management | Cloud Security | IT Audit & GRC
+
