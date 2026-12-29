@@ -1,305 +1,276 @@
-# Azure Arc & Microsoft Sentinel: Secure Hybrid Endpoint Onboarding
+# Azure Arc to Microsoft Sentinel | Windows Endpoint Onboarding and Security Event Validation
 
-**Grace Ogunniyi** | [Cloudadapt](https://github.com/Cloudadapt)  
-**Professional learning portfolio:** Identity & Access Management (IAM) Â· Cloud Security Â· GRC  
-**Lab date:** December 27, 2026
+**Grace Ogunniyi** | Hands-on SOC / IAM / Cloud Security learning portfolio  
+**Lab:** December 27–28, 2026 | **Environment:** Authorized shared SOC training lab  
+**Status:** ✅ Azure Arc connected · ✅ Sentinel connector connected · ✅ Endpoint-specific KQL events verified · ⏳ Analytics-rule alert not yet validated
 
-## 1. Project overview
+> **Scope and integrity:** This is a supervised learning lab, not a production deployment. Screenshots document observed results; approval matrices and governance notes are illustrative unless supported by actual approvals. Do not publish tenant IDs, credentials, other students' devices, or unredacted logs without permission.
 
-As an IAM student with a background in IT audit and cybersecurity, I completed a hands-on hybrid endpoint onboarding exercise within a shared SOC training environment. I registered a Windows endpoint with Azure Arc and configured the resource selection for centralized Windows Security Event monitoring in Microsoft Sentinel.
+## 1. Executive summary
 
-This project documents the technical implementation from installation through monitoring configuration and explains the identity, authorization, change control and security monitoring requirements that govern the process. It is a practical learning project designed to demonstrate how IAM supports secure cloud operations, rather than a production deployment or compliance certification.
+**Business problem.** A SOC needs visibility into Windows endpoints that are not native Azure virtual machines. An endpoint must first be registered and authorized, then configured to send selected security telemetry to a central workspace, where analysts can verify and investigate events.
 
-**Business use case:** Organizations need visibility into machines hosted outside Azure. Registering approved endpoints, managing access to cloud resources, and collecting selected authentication and security events helps security operations teams identify unauthorized activity while supporting auditability and governance.
+**What I did.** I onboarded a Windows 11 Pro machine named `GRACE` to Azure Arc with a portal-generated PowerShell script, verified its local hostname and Azure Arc `Connected` status, used an existing shared-lab Data Collection Rule (DCR) in the Windows Security Events via AMA workflow, and queried the `SecurityEvent` table in Microsoft Defender Advanced Hunting with the Microsoft Sentinel workspace `law-hls-soc` selected. My screenshot shows **7,302 matching records** for `GRACE` within the selected 24-hour query window.
 
-### Project objectives
+**What this proves.** The endpoint was registered in Azure Arc and its Windows security events were queryable in the selected workspace. **It does not yet prove** that a Sentinel analytics rule generated an alert or incident.
 
-- Register an authorized non-Azure Windows endpoint with Azure Arc.
-- Understand local administrator privileges, Microsoft Entra authentication, Azure RBAC and machine identity.
-- Configure centralized security event collection with Azure Monitor Agent (AMA) and a Data Collection Rule (DCR).
-- Understand how Microsoft Sentinel supports investigations of identity-related security events.
-- Establish evidence and approval requirements for a controlled implementation.
+## 2. Architecture and data flow
 
-## 2. Solution architecture
+![Logical architecture for Azure Arc and Microsoft Sentinel](architecture.png)
 
-![Hybrid endpoint architecture: Azure Arc, Entra ID, Azure Monitor Agent, DCR, Log Analytics and Microsoft Sentinel](architecture.png)
+*Figure 0. Logical architecture from the existing repository. The Azure Connected Machine agent registers and manages the machine; Azure Monitor Agent (AMA), governed by the DCR, handles security telemetry. The Log Analytics workspace stores the data, and Sentinel/Defender provides the investigation interface.*
 
-*Logical target architecture. Blue arrows represent the intended security-event data flow; dashed arrows indicate management, policy and authorization relationships. All tenant-specific identifiers have been omitted.*
-
-### Architecture components
-
-| Component | Purpose |
-|---|---|
-| Windows endpoint | Generates authentication, account management and other configured security events. |
-| Azure Connected Machine agent | Registers the endpoint with Azure Arc and enables management of the cloud resource. |
-| Microsoft Entra ID and Azure RBAC | Authenticate the operator and authorize actions within the assigned resource scope. |
-| Azure Arc machine identity | Represents the onboarded machine through a system-assigned managed identity; separate from the human operator. |
-| Azure Monitor Agent (AMA) | Collects configured telemetry from the monitored endpoint; separate from the Connected Machine agent. |
-| Data Collection Rule (DCR) | Defines the approved collection scope, selected event types and destination for associated resources. |
-| Log Analytics Workspace | Receives and stores Windows Security events in the SecurityEvent table when configured through the Sentinel connector. |
-| Microsoft Sentinel | Uses the workspace's data for SIEM analytics, hunting and incident investigation. |
-
-**Key design principle:** Azure Arc provides the management and registration layer. The Azure Monitor Agent, configured by the DCR, sends security data to the workspace; Azure Arc itself is not the data pipeline.
-
-## 3. Lab environment and tools
-
-| Configuration | Lab setup |
-|---|---|
-| Endpoint | Windows 11 Pro, training device (hostname redacted) |
-| Azure region | Central US |
-| Subscription/resource group | Designated shared SOC lab (identifiers redacted) |
-| Onboarding mode | Manual, portal-generated PowerShell script |
-| Data connector | Windows Security Events via AMA |
-| Collection rule | Existing shared-lab Windows Security DCR |
-| Toolset | Microsoft Azure Portal, PowerShell, Entra ID/RBAC concepts, Azure Monitor, Log Analytics, Sentinel and KQL |
-
-**Prerequisites:** Authorized endpoint and tenant access, a supported OS, local administrator privileges for installation, approved network connectivity and assigned Azure permissions. For production use, confirm Microsoft's support guidance: Windows 10/11 client systems are supported by Azure Arc-enabled servers only in server-like operating conditions; do not assume ordinary intermittently connected desktops are suitable.
-
-## 4. Implementation walkthrough
-
-### Step 1 â€” Establish authorization and privileged access
-
-Before introducing a machine to a shared cloud environment, identify the owner, verify the intended scope and determine the access required.
-
-| Access type | Purpose | Approval/oversight |
+| Component | Role in this lab | Evidence |
 |---|---|---|
-| Local administrator | Install the Connected Machine agent on the target endpoint | Device owner / endpoint administrator |
-| Scoped Azure RBAC | Register the target machine in the designated resource group | IAM / cloud resource owner |
-| DCR and monitoring permissions | Associate the endpoint with approved telemetry collection | SOC rule owner / change authority |
-| Log Analytics / Sentinel access | View security events and investigate monitoring results | SOC / data owner |
+| Windows 11 Pro endpoint `GRACE` | Origin of Windows Security events | Local `hostname` screenshot |
+| Azure Connected Machine agent / Azure Arc | Registers non-Azure machine as an Arc resource | Connected machine inventory |
+| Microsoft Entra ID / Azure RBAC | Operator authentication and authorization boundaries | Governance discussion, not proof of assigned roles |
+| Azure Monitor Agent (AMA) | Collects configured event telemetry | Event results support working ingestion path; extension installation should be checked separately |
+| Existing DCR | Associates resources with configured collection and destination | DCR edit and resource-selection screenshots |
+| Log Analytics workspace / Sentinel | Centralized security-event data and SIEM functionality | Connector screenshot and endpoint-specific query |
+| Microsoft Defender Advanced Hunting | Interface used for the successful KQL validation | New validation screenshot |
 
-The Azure Connected Machine Onboarding role is designed for registration; selecting a resource group in the portal may also require Reader access. DCR modifications need separate appropriate permissions. Use named identities, MFA when required, and time-bound access or PIM where available. Do not share administrator credentials or request unnecessary tenant-wide administrative rights.
+**Important distinction:** Azure Arc registration alone does not mean security logs are arriving. A connected workspace-level connector alone does not prove that a particular host is sending events. The endpoint-specific query is the decisive evidence here.
 
-**Governance checkpoint:** Obtain required approvals through the authorized system of record. If a security policy exception is necessary, document its purpose, scope, duration and owner before proceeding.
+## 3. Lab configuration and evidence map
 
-### Step 2 â€” Generate the Azure Arc onboarding script
+| Item | Observed configuration |
+|---|---|
+| Machine hostname | `GRACE` |
+| OS | Windows 11 Pro |
+| Azure Arc status | `Connected` |
+| Resource group shown | `RG-HLS-SOC-LAB` |
+| Sentinel workspace | `LAW-HLS-SOC` / `law-hls-soc` |
+| Data connector | Windows Security Events via AMA, `Connected` |
+| DCR | Existing shared-lab rule, not a newly created rule |
+| Query outcome | 7,302 displayed items for `GRACE` in the last 24 hours at query time |
+| Analytics-rule alert | Not verified |
 
-1. Sign in to the [Microsoft Azure Portal](https://portal.azure.com).
-2. Search for **Azure Arc** and navigate to **Infrastructure â†’ Machines**.
-3. Select **Onboard/Create â†’ Onboard existing machines**.
-4. Select the approved Azure subscription and resource group.
-5. Choose the authorized Azure region. For my lab endpoint, this was **Central US**.
-6. Select **Windows** as the operating system. Retain approved connectivity settings and opt out of automatic SQL Server onboarding if it is outside the intended scope.
-7. Select the manual **Download and run script** option, review the configuration and download the generated PowerShell script directly from the Azure portal.
-8. Transfer it only to the machine authorized for onboarding. Original tenant-specific scripts are not published in this portfolio.
+### Screenshot inventory
 
-**Why this matters:** The script ties the endpoint to a defined Azure resource scope; choosing the wrong tenant, subscription or resource group can result in unauthorized enrollment or inappropriate resource visibility.
+The following seven files are already in the repository. Keep their names and use the embedded figures below. Add the eighth screenshot as instructed after the walkthrough.
 
-### Step 3 â€” Install the Azure Connected Machine agent
+1. `01-agent-installation.png`: Connected Machine agent installation output.
+2. `02-arc-connected.png`: Azure Arc connected status.
+3. `03-arc-inventory.png`: Machine inventory.
+4. `04-hostname-verification.png`: Local PowerShell `hostname` output.
+5. `05-sentinel-connector.png`: Windows Security Events via AMA connector.
+6. `06-dcr-edit.png`: Existing DCR configuration.
+7. `07-dcr-resource-selection.png`: Endpoint selection for DCR association.
+8. **Add** `08-security-event-validation.png`: Defender Advanced Hunting query and results for `GRACE`.
 
-On the Windows device:
+## 4. Step-by-step implementation
 
-1. Open Windows PowerShell using **Run as administrator**.
-2. Navigate to the directory containing the downloaded script.
+### Step 1: Confirm scope and prerequisites
+
+- Use only a device and Azure tenant you are authorized to manage.
+- Confirm local administrator access to the Windows endpoint and appropriate Azure registration permissions.
+- Identify the approved subscription, resource group, region, Sentinel workspace and existing DCR.
+- Coordinate changes to a shared DCR with the lab owner; changing resource selections can affect other participants.
+- Verify network connectivity and the Windows/Arc support conditions for the intended use case.
+
+**Why:** Identity, device ownership and change authorization are controls, not just administrative formalities. This README documents the technical lab; it does not claim formal enterprise approval.
+
+### Step 2: Generate the onboarding script in Azure
+
+1. Open the [Azure portal](https://portal.azure.com/).
+2. Go to **Azure Arc → Machines → Onboard/Create → Onboard existing machines**.
+3. Choose the approved subscription, resource group and region, and select Windows.
+4. Choose the portal's manual **Download and run script** workflow.
+5. Review the script and run it only on the approved target Windows machine. Do **not** commit the tenant-specific script or credentials to GitHub.
+
+### Step 3: Install and register the agent on Windows
+
+Open **Windows PowerShell as Administrator** on the target Windows machine, not in macOS or RHEL.
 
 ```powershell
 Set-Location "$env:USERPROFILE\Downloads"
-Get-Location
 Get-ChildItem -Filter *.ps1
-```
-
-3. Review the downloaded script and confirm it came from the approved Azure environment. Run it using the actual downloaded filename; this example assumes OnboardingScript.ps1.
-
-```powershell
+# After reviewing the trusted script and verifying its filename:
 .\OnboardingScript.ps1
 ```
 
-4. If execution is blocked, first inspect the policy:
+Complete the authorized browser sign-in and let the registration finish. Follow organizational execution-policy requirements rather than bypassing security controls.
 
-```powershell
-Get-ExecutionPolicy -List
-```
+![PowerShell agent installation](01-agent-installation.png)
 
-Do not bypass an organizational policy or ignore unverified-download warnings. If a lab security owner explicitly permits it, a reviewed trusted script can be unblocked and a session-scoped RemoteSigned policy used:
+*Figure 1. Lab evidence of Azure Connected Machine agent installation and connection. Review screenshot for sensitive values before publishing.*
 
-```powershell
-# Only when authorized by the applicable security policy:
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
-Unblock-File -Path .\OnboardingScript.ps1
-.\OnboardingScript.ps1
-```
+### Step 4: Verify machine identity and Azure Arc connection
 
-5. Complete the browser sign-in prompted by the onboarding workflow using an authorized Azure identity. Return to PowerShell and allow installation and registration to finish.
-
-The installation output from my lab shows the agent package signature and certificate chain checks succeeded, the agent installed successfully, and the machine connected to Azure.
-
-![Evidence 01: signature validation, agent installation and connected machine result](01-agent-installation.png)
-
-*Figure 1 â€” PowerShell onboarding output. Resource URLs and unique identifiers have been excluded.*
-
-**IAM checkpoint:** Local administrator authorization permits agent installation; Azure authentication and RBAC authorize registration. These are distinct permission boundaries. The managed machine identity used after registration is also distinct from the human operator.
-
-### Step 4 â€” Verify machine identity and Azure Arc registration
-
-To match the local endpoint against the registered cloud resource, run:
+Run locally:
 
 ```powershell
 hostname
-azcmagent show
 ```
 
-Use the hostname to locate the corresponding machine in **Azure Arc â†’ Machines â†’ Refresh**. Confirm the machine status, OS, resource scope and region. The azcmagent show command is an additional verification command readers can use; the captured evidence demonstrates the hostname command and portal status.
+Observed result: `GRACE`.
 
-![Evidence 04: hostname verification command](04-hostname-verification.png)
+![Local hostname verification](04-hostname-verification.png)
 
-*Figure 2 â€” Local hostname command; identifying output redacted.*
+*Figure 2. The Windows hostname identifies the local device as `GRACE`.*
 
-![Evidence 02: Arc Connected status and Windows 11 Pro](02-arc-connected.png)
+In **Azure Arc → Machines**, refresh the list and find `GRACE`. Confirm `Connected` and the expected operating system and resource group.
 
-*Figure 3 â€” Endpoint displayed as Connected in Azure Arc.*
+![Azure Arc connected status](02-arc-connected.png)
 
-![Evidence 03: target endpoint in Arc inventory](03-arc-inventory.png)
+*Figure 3. Connected status in Azure Arc.*
 
-*Figure 4 â€” Azure Arc inventory excerpt; only the relevant resource is shown.*
+![Azure Arc inventory](03-arc-inventory.png)
 
-At this stage, the machine is registered and manageable via Azure Arc. Security log collection is a separate configuration, requiring the AMA and a DCR association.
+*Figure 4. Machine inventory. Crop or blur unrelated lab machines before making this public.*
 
-### Step 5 â€” Locate the Microsoft Sentinel data connector
+**Evidence conclusion:** Arc onboarding succeeded. At this point, security-event ingestion has not yet been proven.
 
-1. In the Azure portal lab, open **Microsoft Sentinel** and select the approved workspace.
-2. Navigate to **Configuration â†’ Data connectors**.
-3. Search for **Windows Security Events via AMA**.
-4. Select the connector and choose **Open connector page**.
-5. If unavailable, check the Content Hub for the Windows Security Events solution and confirm the required permissions. In the Microsoft Defender portal, the corresponding path is **Microsoft Sentinel â†’ Configuration â†’ Data connectors**; the lab screenshots use the Azure portal.
+### Step 5: Locate the Windows Security Events connector
 
-![Evidence 05: Windows Security Events via AMA connector](05-sentinel-connector.png)
+1. Open **Microsoft Sentinel** and select `LAW-HLS-SOC`.
+2. Navigate to **Configuration → Data connectors**.
+3. Select **Windows Security Events via AMA**.
+4. Confirm the connector's workspace-level status.
 
-*Figure 5 â€” The Windows Security Events via AMA connector is available and connected at workspace level.*
+![Microsoft Sentinel Windows Security Events connector](05-sentinel-connector.png)
 
-**Technical distinction:** The workspace's connector status and aggregate events do not establish that an individual newly registered endpoint is sending events. Validate the target separately.
+*Figure 5. Windows Security Events via AMA appears connected. Workspace-level activity can include other devices, so it is not host-specific validation.*
 
-### Step 6 â€” Configure the Data Collection Rule (DCR)
+### Step 6: Use the existing Data Collection Rule
 
-A DCR specifies the data source, collection/filter settings, resource associations and destination. In this lab, an existing rule was used rather than creating another rule.
+1. Open the connector page and locate the authorized **existing** DCR.
+2. Review its resource scope, selected Windows event categories and Log Analytics destination.
+3. Open the resource selection and select the approved Arc-enabled `GRACE` machine while preserving other approved associations.
+4. If authorized, save/apply the change and check deployment and DCR association status.
+5. Check the target machine's **Extensions** in Azure Arc for the AMA provisioning status. This is a useful additional verification because the earlier Arc inventory screenshot showed the monitoring extension as **Not installed** at that moment.
 
-1. On the Windows Security Events via AMA connector page, locate the approved Windows Security DCR under **Configuration**.
-2. Select the edit/pencil icon to open the rule.
-3. Review the Basic tab, including the subscription and resource group.
+![Existing DCR configuration](06-dcr-edit.png)
 
-![Evidence 06: DCR being edited](06-dcr-edit.png)
+*Figure 6. Existing rule opened for review.*
 
-*Figure 6 â€” Existing Data Collection Rule opened; environment identifiers redacted.*
+![DCR resource selection](07-dcr-resource-selection.png)
 
-4. Select **Next: Resources**, expand the intended subscription and resource group, and locate the Arc-enabled endpoint.
-5. Select the target device while preserving all already-approved resource associations. This wizard can replace the previous selection; unintentionally deselecting machines can interrupt their monitoring.
+*Figure 7. Resource-selection stage. This screenshot alone does not prove that the rule was saved or that AMA installed successfully.*
 
-![Evidence 07: Central US endpoint selected](07-dcr-resource-selection.png)
+**Why the distinction matters:** A DCR defines what to collect and where to send it; a Sentinel **analytics rule** is a separate detection configuration that can generate alerts when defined conditions match.
 
-*Figure 7 â€” Target endpoint selected as a resource in the rule's configuration.*
+### Step 7: Verify endpoint-specific Windows security events with KQL
 
-6. Continue to **Collect**, reviewing the approved event set (All, Common, Minimal, or a suitable custom filter) and confirming the intended workspace.
-7. After change authorization, select **Review + create** and submit the configuration. Check the resulting deployment and rule association, then verify that the Windows AMA extension provisions successfully.
+In this lab I used **Microsoft Defender → Advanced hunting**, with the Sentinel workspace `law-hls-soc` selected. I ran:
 
-**Change management checkpoint:** Review impact on existing devices, event selection, retention, destination, access scope and duplicate collection. Document the approved baseline and change reference. The captured lab evidence demonstrates the endpoint selection stage; the final save and agent checks below are the completion criteria for the procedure.
-
-### Step 7 â€” Verify telemetry and investigate identity-related events
-
-After applying the DCR, verify the Azure Monitor Agent extension and the association for the specific endpoint. In Azure Arc, open the target machine's extensions and confirm successful provisioning of AzureMonitorWindowsAgent. Verify the DCR's resource association in Azure Monitor.
-
-Open **Logs** in the approved Sentinel/Log Analytics workspace. Run the following queries individually, substituting the real hostname privately for LAB-ENDPOINT.
-
-**Query A â€” Confirm agent heartbeat within the chosen workspace**
-
-```kusto
-Heartbeat
-| where TimeGenerated > ago(24h)
-| where tostring(split(Computer, ".")[0]) =~ "LAB-ENDPOINT"
-| summarize LastHeartbeat=max(TimeGenerated) by Computer
-```
-
-**Query B â€” Confirm endpoint-specific SecurityEvent ingestion**
-
-```kusto
+```kql
 SecurityEvent
+| where Computer contains "GRACE"
 | where TimeGenerated > ago(24h)
-| where tostring(split(Computer, ".")[0]) =~ "LAB-ENDPOINT"
-| summarize EventCount=count(), LastEvent=max(TimeGenerated) by Computer
-```
-
-**Query C â€” Investigate successful and failed authentication**
-
-```kusto
-SecurityEvent
-| where TimeGenerated > ago(24h)
-| where tostring(split(Computer, ".")[0]) =~ "LAB-ENDPOINT"
-| where EventID in (4624, 4625)
-| summarize EventCount=count() by Computer, EventID
-```
-
-**Query D â€” Review identity and privileged access events**
-
-```kusto
-SecurityEvent
-| where TimeGenerated > ago(24h)
-| where tostring(split(Computer, ".")[0]) =~ "LAB-ENDPOINT"
-| where EventID in (4672, 4720, 4726, 4740)
 | project TimeGenerated, Computer, EventID, Activity
 | order by TimeGenerated desc
 ```
 
-The expected outcome is recent endpoint-specific heartbeat and security-event records. A heartbeat alone is not proof of security-event ingestion. These queries are supplied as a validation and investigation guide; no host-specific execution output is claimed.
+**Observed result:** The screenshot shows **7,302 items**, with `Computer` values of `GRACE`. Visible Event IDs include `4624`, `4672`, `4798` and `5379`.
 
-| Event ID | IAM/SOC relevance |
+![Endpoint-specific KQL security event validation](08-security-event-validation.png)
+
+*Figure 8. **To upload:** December 28 Advanced Hunting screenshot showing the query, selected workspace, 7,302 items and `GRACE` in the Computer column. Redact any sensitive tenant information before publishing.*
+
+| Event ID visible | Interpretation |
 |---|---|
 | 4624 | Successful logon |
-| 4625 | Failed logon |
 | 4672 | Special privileges assigned to a new logon |
-| 4720 | User account creation |
-| 4726 | User account deletion |
-| 4740 | User account lockout |
+| 4798 | A user's local group membership was enumerated |
+| 5379 | Credential Manager credentials were read |
 
-Event generation depends on the Windows audit policy, actual activity and selected DCR event set. Events are investigative signals, not automatically evidence of malicious activity.
+These events are **not automatically malicious**. They provide useful audit and investigation signals whose significance depends on the user, process, frequency and context.
 
-## 5. IAM, risk and compliance considerations
+For a more precise future count, rather than relying on the query interface's displayed item total, run:
 
-| Security risk | Control or required review | Proposed control owner | NIST SP 800-53 Rev. 5 reference |
-|---|---|---|---|
-| Unauthorized asset registration | Approved inventory and device-owner authorization | Cloud / asset owner | CM-8 |
-| Excessive administrator privileges | Scoped RBAC, least privilege and time-bound access | IAM | AC-2, AC-6 |
-| Untrusted script or unauthorized exception | Verify installer and approve policy exceptions | Security / policy owner | CM-5, CM-6 |
-| Disruption of shared monitoring | Baseline review and authorized DCR change | Change authority / SOC | CM-3, CM-4 |
-| Excessive or confidential telemetry collection | Approved event scope, protected logs, retention review | Privacy / GRC / data owner | AU-2, AU-9, AU-11 |
-| Missing monitoring coverage | Agent health, association and host-level event verification | SOC / service owner | AU-12, CA-7 |
+```kql
+SecurityEvent
+| where TimeGenerated > ago(24h)
+| where Computer =~ "GRACE"
+| summarize EventCount=count(), LatestEvent=max(TimeGenerated) by Computer
+```
 
-These control references are illustrative design mappings, not a certification or an assertion of formal approval. Actual approval responsibilities, workflow and applicable regulation depend on the organization's policies. Reviewers should record decisions in the authorized change/approval system.
+To investigate selected identity-related events:
 
-### Evidence and confidentiality
+```kql
+SecurityEvent
+| where TimeGenerated > ago(24h)
+| where Computer =~ "GRACE"
+| where EventID in (4624, 4625, 4672, 4798, 5379)
+| summarize Events=count() by EventID, Activity
+| order by Events desc
+```
 
-All screenshots are cropped and redacted excerpts of genuine lab captures. The architecture omits tenant names and resource identifiers. The portfolio excludes credentials, full resource IDs, other participants' device details, raw logs and original tenant-specific onboarding scripts. Before public release, obtain the lab/data owner's permission and apply any applicable information-handling and privacy requirements. Redaction by itself does not establish legal or regulatory compliance.
+**Evidence conclusion:** Unlike the earlier connector screenshot, this result demonstrates security events attributable to the named endpoint in the selected workspace. The query does not by itself establish a specific threat, alert or incident.
 
-## 6. Troubleshooting and operational lessons
+## 5. Verification matrix
 
-| Issue | Investigation |
+| Check | Evidence | Status |
+|---|---|---|
+| Local machine identity | `hostname` = `GRACE` | ✅ Verified |
+| Azure Arc registration | `GRACE` shown `Connected` | ✅ Verified |
+| Sentinel connector availability | Windows Security Events via AMA connected | ✅ Verified at workspace level |
+| Existing DCR selected | DCR edit/resource screenshots | ✅ Configuration stage documented |
+| DCR save and AMA extension health | Not independently shown in supplied captures | ◻ Additional check recommended |
+| Host-specific event ingestion | `SecurityEvent` query shows `GRACE`, 7,302 items | ✅ Verified |
+| Analytics rule produced alert | No alert evidence supplied | ⏳ Not verified |
+| Incident investigated | No incident evidence supplied | ⏳ Not verified |
+
+## 6. IAM, SOC and GRC learning outcomes
+
+**IAM:** Distinguished local administrator privilege, human Azure authentication, scoped Azure RBAC and Arc machine identity. Understood the importance of least privilege and authorized registration.
+
+**SOC:** Followed the telemetry path from endpoint onboarding through collection configuration to host-specific KQL verification. Interpreted common Windows security event types without equating them with compromise.
+
+**IT Audit / GRC:** Built an evidence trail for control operation, change scope and monitoring coverage. Recognized that an intended control, a configured control and a tested control are different levels of assurance.
+
+### Controls to consider in a production change
+
+| Risk | Example control consideration |
 |---|---|
-| Installation script blocked | Verify source, inspect execution policy and consult the authorized security owner. |
-| Authentication rejected | Confirm tenant, resource scope, RBAC and required MFA. |
-| Machine not listed or disconnected | Confirm hostname, azcmagent status and required network endpoints. |
-| AMA not provisioned | Inspect the extension deployment and required permissions. |
-| No target events in Sentinel | Confirm DCR association, agent heartbeat, event collection policy, destination, time range and actual event generation. |
-| Unexpected duplicate logs or missing devices | Review overlapping DCRs and preserve the authorized resource baseline; coordinate any rollback with the rule owner. |
+| Unauthorized enrollment | Device owner approval and scoped onboarding rights |
+| Excessive access | Least-privilege Azure RBAC, MFA and periodic access review |
+| Shared DCR disruption | Approved change, preserved resource associations and rollback plan |
+| Missing logs | Agent health, DCR association, heartbeat and host-specific event tests |
+| Exposure of sensitive information | Redacted evidence, limited workspace access and retention review |
 
-## 7. Project outcomes and professional relevance
+These are recommended control considerations, not claims that formal approvals or certifications were obtained.
 
-The evidence demonstrates hands-on agent deployment, Azure Arc registration and identity verification, navigation of the Sentinel data connector, and resource selection within the existing DCR. I also documented a repeatable post-deployment validation procedure and the governance checkpoints required for a controlled change.
+## 7. Next milestone: analytics-rule alert validation (not yet completed)
 
-The exercise connects my IAM learning with enterprise security operations: understanding human and workload identities, applying scoped permissions, recognizing authorization boundaries, collecting authentication telemetry and retaining reliable evidence for audit and control review.
+A Sentinel analytics rule evaluates data against a defined detection condition. If the condition is met, it may create an alert and, depending on configuration, an incident.
 
-**Core competencies developed:** Microsoft Entra ID and Azure RBAC concepts Â· Azure Arc Â· Microsoft Sentinel Â· PowerShell Â· Azure Monitor Â· KQL Â· SIEM Â· Identity governance Â· Least privilege Â· Security monitoring Â· Change management Â· IT audit and control validation
+In the **authorized shared lab only**:
 
-## 8. References and supporting material
+1. Open **Microsoft Sentinel → Configuration → Analytics**.
+2. Review an existing rule's status, query logic, schedule and alert/incident settings without modifying it.
+3. Ask the lab owner which benign test or historical alert can be used to demonstrate the rule's behavior.
+4. Capture a redacted screenshot of a genuine alert or incident **only after** validation.
+5. Update this README's verification matrix with the rule name, test date and observed outcome.
 
-- [Azure Arc onboarding quickstart](https://learn.microsoft.com/en-us/azure/azure-arc/servers/quick-enable-hybrid-vm)
-- [Azure Arc prerequisites and Windows client guidance](https://learn.microsoft.com/en-us/azure/azure-arc/servers/prerequisites)
-- [Azure Arc identity and authorization](https://learn.microsoft.com/en-us/azure/azure-arc/servers/security-identity-authorization)
-- [Microsoft Sentinel Windows agent-based connectors](https://learn.microsoft.com/en-us/azure/sentinel/connect-services-windows-based)
-- [Azure Monitor Agent installation and validation](https://learn.microsoft.com/en-us/azure/azure-monitor/agents/azure-monitor-agent-install)
-- [Windows event collection with Azure Monitor Agent](https://learn.microsoft.com/en-us/azure/azure-monitor/agents/data-collection-windows-events)
-- [NIST SP 800-53 Rev. 5](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final)
+**Current boundary:** This project validates endpoint onboarding and security-event ingestion, **not** detection-rule execution.
 
-**Supporting files:** [Implementation runbook](implementation.md) Â· [Approval matrix](grc-approval-matrix.md) Â· [Change approval template](change-approval.md) Â· [KQL validation queries](security-event-validation.kql)
+## 8. Troubleshooting checklist
+
+- **Arc machine absent or offline:** Check hostname, agent state, sign-in scope and network connectivity.
+- **Connector connected but no GRACE events:** Do not assume the workspace's aggregate event graph represents this host. Check AMA extension, DCR association, destination and collection filters.
+- **Query returns no rows:** Check workspace, exact hostname, time window, Windows audit policy and whether relevant events occurred.
+- **DCR change affects other hosts:** Stop and consult the shared-lab rule owner; preserve approved resource selections.
+- **Analytics rule has no alert:** Review the rule's enabled state, query, schedule, threshold and alert configuration with an authorized owner.
+
+## 9. Supporting repository files
+
+- [Implementation runbook](implementation.md)
+- [Governance and approval matrix](grc-approval-matrix.md)
+- [Change approval considerations](change-approval.md)
+- [KQL validation query file](security-event-validation.kql)
+- [Architecture source](architecture.dot)
+
+## 10. Microsoft documentation
+
+- [Azure Arc-enabled servers onboarding](https://learn.microsoft.com/en-us/azure/azure-arc/servers/quick-enable-hybrid-vm)
+- [Azure Arc prerequisites](https://learn.microsoft.com/en-us/azure/azure-arc/servers/prerequisites)
+- [Azure Monitor Agent](https://learn.microsoft.com/en-us/azure/azure-monitor/agents/azure-monitor-agent-install)
+- [Collect Windows events using Azure Monitor Agent](https://learn.microsoft.com/en-us/azure/azure-monitor/agents/data-collection-windows-events)
+- [Microsoft Sentinel Windows-based connectors](https://learn.microsoft.com/en-us/azure/sentinel/connect-services-windows-based)
 
 ---
-
-**Grace Ogunniyi** | [Cloudadapt](https://github.com/Cloudadapt)  
-Identity & Access Management | Cloud Security | IT Audit & GRC
+**Portfolio takeaway:** I registered and verified a Windows endpoint through Azure Arc, worked with an existing monitoring DCR in a shared lab, and validated host-specific Windows security events using KQL in the selected Microsoft Sentinel workspace. This exercise connects cloud identity governance, endpoint monitoring and audit-quality evidence.
 
